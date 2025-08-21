@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dumping Model</title>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Montserrat:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="container">
+    <h1>Dumping Model</h1>
+    <h2>Just a Prototype</h2>
+
+    <div class="divider"></div>
+
+    <div class="upload-section">
+      <p>
+        Upload an image below for detection.
+      </p>
+      <form id="predictForm" enctype="multipart/form-data">
+        <div class="file-input-wrapper">
+          <input type="file" name="image" accept="image/*" required />
+          <span id="fileNameDisplay">Browse or Drag Image File Here...</span>
+        </div>
+        <button type="submit">Analyze Image</button>
+      </form>
+    </div>
+
+    <div id="loadingIndicator" class="loading-indicator">Processing image, please wait...</div>
+
+    <div id="resultContainer" class="result-container" style="display:none;">
+      <h3>Detection Results</h3>
+      <img id="resultImage" alt="Object detection results" />
+    </div>
+  </div>
+
+
+  <script>
+    const predictForm = document.getElementById('predictForm');
+    const resultContainer = document.getElementById('resultContainer');
+    const resultImage = document.getElementById('resultImage');
+    const loadingIndicator = document.getElementById('loadingIndicator');
+    const fileNameDisplay = document.getElementById('fileNameDisplay');
+    const fileInput = predictForm.querySelector('input[type="file"]');
+
+    fileInput.addEventListener('change', function() {
+      if (this.files && this.files.length > 0) {
+        fileNameDisplay.textContent = this.files[0].name;
+      } else {
+        fileNameDisplay.textContent = 'Browse or Drag Image File Here...';
+      }
+    });
+
+    predictForm.addEventListener('submit', async function (e) {
+      e.preventDefault();
+
+      const formData = new FormData(this);
+
+      resultContainer.style.display = 'none';
+      resultImage.src = '';
+      loadingIndicator.style.display = 'block';
+      fileNameDisplay.textContent = 'Uploading & Processing...';
+
+      try {
+        const response = await fetch('/predict', {
+          method: 'POST',
+          body: formData
+        });
+
+        loadingIndicator.style.display = 'none';
+
+        if (!response.ok) {
+          const errorText = await response.text();
+          alert(`Detection failed: ${response.status} ${response.statusText}\n${errorText || 'Unknown error.'}`);
+          fileNameDisplay.textContent = 'Upload failed. Please try again.';
+          return;
+        }
+
+        const blob = await response.blob();
+        const imageUrl = URL.createObjectURL(blob);
+
+        resultImage.src = imageUrl;
+        resultImage.onload = () => {
+          resultContainer.style.display = 'block';
+          fileNameDisplay.textContent = 'Image Processed Successfully!';
+        };
+        resultImage.onerror = () => {
+          alert("Failed to load prediction image. The image might be corrupted or the server response was invalid.");
+          fileNameDisplay.textContent = 'Error displaying image.';
+        };
+
+      } catch (error) {
+        loadingIndicator.style.display = 'none';
+        alert("A network error occurred. Please ensure the server is running and try again.");
+        console.error("Fetch error:", error);
+        fileNameDisplay.textContent = 'Network error. Try again.';
+      }
+    });
+  </script>
+</body>
+</html>
